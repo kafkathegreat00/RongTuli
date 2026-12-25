@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -40,8 +40,6 @@ jobs:
           flutter create --platforms=android --project-name "$NAME" --org "$ORG" .
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml || true
           cp -r /tmp/res/. android/app/src/main/res/ || true
-          cat android/settings.gradle.kts
-          cat android/gradle/wrapper/gradle-wrapper.properties
       - name: Flutter pub get
         working-directory: ${{ env.APP_DIR }}
         run: flutter pub get
