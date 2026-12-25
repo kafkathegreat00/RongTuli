@@ -18,7 +18,6 @@ jobs:
           unzip -o RongTuli-v1.0-source.zip -d src
           find src -maxdepth 4 -type f | head -n 200
           PUBSPEC=$(find src -name pubspec.yaml | head -n 1)
-          echo "Found pubspec: $PUBSPEC"
           APP_DIR=$(dirname "$PUBSPEC")
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
@@ -28,6 +27,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.38.0'
           cache: true
       - name: Flutter pub get
         working-directory: ${{ env.APP_DIR }}
@@ -46,7 +46,6 @@ jobs:
       - name: Prepare APK
         run: |
           APK=$(find "$APP_DIR/build/app/outputs" -name '*.apk' | head -n 1)
-          echo "APK: $APK"
           cp "$APK" RongTuli.apk
           ls -lh RongTuli.apk
       - uses: actions/upload-artifact@v4
