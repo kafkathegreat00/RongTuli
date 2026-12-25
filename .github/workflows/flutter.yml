@@ -16,10 +16,13 @@ jobs:
       - name: Unzip source
         run: |
           unzip -o RongTuli-v1.0-source.zip -d src
-          find src -maxdepth 4 -type f | head -n 200
           PUBSPEC=$(find src -name pubspec.yaml | head -n 1)
           APP_DIR=$(dirname "$PUBSPEC")
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          cat "$APP_DIR/pubspec.yaml"
+          cat "$APP_DIR/android/settings.gradle.kts" 2>/dev/null || cat "$APP_DIR/android/settings.gradle" 2>/dev/null || true
+          cat "$APP_DIR/android/gradle/wrapper/gradle-wrapper.properties" || true
+          cat "$APP_DIR/android/app/src/main/AndroidManifest.xml" || true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,8 +30,19 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.38.0'
           cache: true
+      - name: Regenerate Android template
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml || true
+          NAME=$(grep -E '^name:' pubspec.yaml | head -n 1 | sed 's/name:[[:space:]]*//')
+          APPID=$(grep -R -h -E 'applicationId[[:space:]]*=' android/app/build.gradle* 2>/dev/null | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          ORG=$(echo "$APPID" | sed -E 's/\.[^.]+$//')
+          echo "name=$NAME appid=$APPID org=$ORG"
+          flutter create --platforms=android --project-name "$NAME" --org "$ORG" .
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml || true
+          cat android/settings.gradle.kts
+          cat android/gradle/wrapper/gradle-wrapper.properties
       - name: Flutter pub get
         working-directory: ${{ env.APP_DIR }}
         run: flutter pub get
@@ -42,7 +56,7 @@ jobs:
         run: flutter test
       - name: Build APK
         working-directory: ${{ env.APP_DIR }}
-        run: flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation
+        run: flutter build apk --release --target-platform android-arm64
       - name: Prepare APK
         run: |
           APK=$(find "$APP_DIR/build/app/outputs" -name '*.apk' | head -n 1)
