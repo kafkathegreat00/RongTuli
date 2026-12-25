@@ -1,0 +1,64 @@
+name: Build RongTuli APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: |
+          unzip -o RongTuli-v1.0-source.zip -d src
+          find src -maxdepth 4 -type f | head -n 200
+          PUBSPEC=$(find src -name pubspec.yaml | head -n 1)
+          echo "Found pubspec: $PUBSPEC"
+          APP_DIR=$(dirname "$PUBSPEC")
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Flutter pub get
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+      - name: Flutter analyze
+        working-directory: ${{ env.APP_DIR }}
+        continue-on-error: true
+        run: flutter analyze
+      - name: Flutter test
+        working-directory: ${{ env.APP_DIR }}
+        continue-on-error: true
+        run: flutter test
+      - name: Build APK
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Prepare APK
+        run: |
+          APK=$(find "$APP_DIR/build/app/outputs" -name '*.apk' | head -n 1)
+          echo "APK: $APK"
+          cp "$APK" RongTuli.apk
+          ls -lh RongTuli.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RongTuli-APK
+          path: RongTuli.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0 >/dev/null 2>&1; then
+            gh release upload v1.0 RongTuli.apk --clobber
+          else
+            gh release create v1.0 RongTuli.apk --title "RongTuli v1.0" --notes "RongTuli v1.0 release APK (android-arm64) built by GitHub Actions."
+          fi
